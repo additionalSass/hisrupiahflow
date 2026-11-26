@@ -32,9 +32,16 @@ test("two wallets, both transfer methods, independent bank settlement and scoped
   const first = (await get(sari, "/me/activity")).find(
     (x) => x.kind === "P2P",
   ).id;
-  const image = await (
-    await sari.request.get(origin + "/api/v1/me/receive-qr.png")
-  ).body();
+  const qr = await sari.request.get(origin + "/api/v1/me/receive-qr.png");
+  await expect(qr).toBeOK();
+  expect(qr.headers()["content-type"]).toContain("image/png");
+  const image = await qr.body();
+  expect(image.subarray(0, 8).toString("hex"), "PNG signature").toBe("89504e470d0a1a0a");
+  johnny.on("console", (message) => {
+    if (message.text().startsWith("Saved QR upload failed:")) {
+      console.error(message.text());
+    }
+  });
   await nav(johnny, "Send");
   await johnny.getByRole("button", { name: "Scan QR", exact: true }).click();
   await johnny
@@ -44,6 +51,14 @@ test("two wallets, both transfer methods, independent bank settlement and scoped
       mimeType: "image/png",
       buffer: image,
     });
+  const sendForm = johnny.getByRole("main");
+  const recipient = sendForm.getByText("Sari Putri", { exact: true });
+  const uploadError = sendForm.getByRole("alert");
+  await expect(recipient.or(uploadError).first()).toBeVisible({ timeout: 10000 });
+  if (await uploadError.isVisible()) {
+    throw new Error("Saved QR upload: " + (await uploadError.innerText()));
+  }
+  await expect(recipient).toBeVisible();
   await johnny.getByLabel("Amount (IDR)", { exact: true }).fill("2000000");
   await johnny.getByRole("button", { name: "Review payment" }).click();
   await uiCode(johnny, "johnny");

@@ -175,11 +175,16 @@ export function Scanner({ onRead }: { onRead: (text: string) => void }) {
       await img.decode();
       if (img.width * img.height > 16_000_000) throw Error();
       const { BrowserQRCodeReader } = await import("@zxing/browser");
-      const result = await new BrowserQRCodeReader().decodeFromImageElement(
-        img,
-      );
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Could not create QR image canvas");
+      ctx.drawImage(img, 0, 0);
+      const result = new BrowserQRCodeReader().decodeFromCanvas(canvas);
       onRead(result.getText());
-    } catch {
+    } catch (error) {
+      console.error("Saved QR upload failed:", error)
       setMsg("Could not read a supported QR from this image.");
     } finally {
       URL.revokeObjectURL(url);
