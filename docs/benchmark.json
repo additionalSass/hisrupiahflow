@@ -1,0 +1,53 @@
+{
+  "testDateJakarta": "2026-11-25",
+  "host": {
+    "visibleLogicalCPUs": 9,
+    "visibleMemoryMiB": 9967,
+    "cpuModel": "Intel Xeon Platinum 8573C",
+    "postgresql": "18.7",
+    "jdk": "21.0.13"
+  },
+  "serviceBenchmark": {
+    "wallets": 10000,
+    "initialJournalLines": 1000000,
+    "warmupSeconds": 120,
+    "measuredSeconds": 300,
+    "confirmations": 6000,
+    "historyReads": 1500,
+    "poolSize": 8,
+    "errors": 0,
+    "positionMismatches": 0,
+    "confirmP50Ms": 4.7,
+    "confirmP95Ms": 7.452,
+    "confirmP99Ms": 13.782,
+    "historyP50Ms": 2.763,
+    "historyP95Ms": 4.936,
+    "historyP99Ms": 8.946
+  },
+  "historyQueryPlan": {
+    "walletsAfter": 10000,
+    "linesAfter": 1016800,
+    "journalsAfter": 508400,
+    "indexes": [
+      "payment_owner",
+      "payment_recipient",
+      "app_user_pkey"
+    ],
+    "rows": 50.0,
+    "sharedHitBlocks": 163,
+    "sharedReadBlocks": 169,
+    "planningMs": 3.074,
+    "executionMs": 5.497
+  },
+  "httpsBenchmark": {
+    "durationSeconds": 30,
+    "activeWallets": 2,
+    "postedPayments": 601,
+    "successfulHistoryReads": 151,
+    "httpRequests": 1373,
+    "httpFailureRate": 0,
+    "droppedIterations": 0,
+    "p95ConfirmationMs": 15.496715,
+    "p95HistoryMs": 18.1220315
+  }
+}

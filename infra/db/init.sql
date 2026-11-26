@@ -1,0 +1,11 @@
+CREATE ROLE wallet_owner LOGIN PASSWORD :'owner_pw';
+CREATE ROLE wallet_app LOGIN PASSWORD :'wallet_pw';
+CREATE ROLE bank_owner LOGIN PASSWORD :'bank_pw';
+CREATE ROLE keycloak_owner LOGIN PASSWORD :'kc_pw';
+CREATE DATABASE hrf_wallet OWNER wallet_owner;
+CREATE DATABASE hrf_bank OWNER bank_owner;
+CREATE DATABASE hrf_identity OWNER keycloak_owner;
+REVOKE CONNECT ON DATABASE hrf_wallet,hrf_bank,hrf_identity FROM PUBLIC;
+GRANT CONNECT ON DATABASE hrf_wallet TO wallet_owner,wallet_app;
+GRANT CONNECT ON DATABASE hrf_bank TO bank_owner;
+GRANT CONNECT ON DATABASE hrf_identity TO keycloak_owner;

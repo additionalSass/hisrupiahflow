@@ -1,0 +1,2481 @@
+openapi: 3.1.0
+info:
+  title: HisRupiahFlow API
+  version: 1.0.0
+  description: Browser API uses the same-origin OIDC session. Obtain the CSRF token from GET /api/v1/session. Partner
+    operations use separate service listeners. Money uses decimal strings.
+servers:
+- url: https://localhost:8443
+security:
+- session: []
+paths:
+  /api/v1/session:
+    get:
+      summary: Read signed-in principal, MFA gate and CSRF token
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read signed-in principal, MFA gate and CSRF token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/session/csrf:
+    get:
+      summary: Read CSRF token
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read CSRF token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  csrf:
+                    type: string
+                required:
+                - csrf
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/mfa/challenges:
+    post:
+      summary: Issue an email code
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Issue an email code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Challenge'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                purpose:
+                  enum:
+                  - LOGIN
+                  - ACTION
+                intent:
+                  type: string
+                  format: uuid
+              required:
+              - purpose
+  /api/v1/mfa/challenges/{id}/verify:
+    post:
+      summary: Verify a bound one-time code
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Verify a bound one-time code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  verified:
+                    type: boolean
+                required:
+                - verified
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[0-9]{8}$
+              required:
+              - code
+  /api/v1/session/logout:
+    post:
+      summary: End local and OIDC sessions
+      tags:
+      - Wallet
+      responses:
+        '302':
+          description: End local and OIDC sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      description: Browser form can send _csrf instead of the header. Follow the OIDC end-session redirect.
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+  /api/v1/me/wallet:
+    get:
+      summary: Read available, held and daily allowance
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read available, held and daily allowance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/me/activity:
+    get:
+      summary: List personal payment history
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: List personal payment history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payment'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      description: 50 rows in descending creation time then UUID. Cursor is last created_at~id. Direction is IN
+        or OUT.
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: direction
+        in: query
+        required: false
+        schema:
+          type: string
+  /api/v1/me/ledger-lines:
+    get:
+      summary: Page personal wallet lines, grouped by up to 100 journals
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read latest 200 personal wallet lines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Line'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: before
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Last visible journal_id from the previous page.
+  /api/v1/me/recent-recipients:
+    get:
+      summary: List previous successful recipients
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: List previous successful recipients
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    number:
+                      type: string
+                    display_name:
+                      type: string
+                    last_paid:
+                      type: string
+                      format: date-time
+                  required:
+                  - number
+                  - display_name
+                  - last_paid
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/me/receive-qr:
+    get:
+      summary: Read current reusable receive token
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read current reusable receive token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    type: string
+                required:
+                - payload
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/me/receive-qr.png:
+    get:
+      summary: Download receive QR
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Download receive QR
+          content:
+            image/png:
+              schema:
+                type: string
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/me/receive-qr/rotate:
+    post:
+      summary: Revoke and replace receive code
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Revoke and replace receive code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    type: string
+                required:
+                - payload
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+  /api/v1/recipients/resolve:
+    post:
+      summary: Resolve a wallet number or scanned QR
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Resolve a wallet number or scanned QR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Resolution'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - type: object
+                properties:
+                  number:
+                    type: string
+                required:
+                - number
+              - type: object
+                properties:
+                  qr:
+                    type: string
+                required:
+                - qr
+  /api/v1/transfer-intents:
+    post:
+      summary: Create transfer-intents
+      tags:
+      - Wallet
+      responses:
+        '201':
+          description: Create transfer-intents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Transfer'
+  /api/v1/payout-intents:
+    post:
+      summary: Create payout-intents
+      tags:
+      - Wallet
+      responses:
+        '201':
+          description: Create payout-intents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Payout'
+  /api/v1/top-ups:
+    post:
+      summary: Create top-ups
+      tags:
+      - Wallet
+      responses:
+        '201':
+          description: Create top-ups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Top'
+  /api/v1/transactions/{id}:
+    get:
+      summary: Read participating payment and timeline
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read participating payment and timeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/transactions/{id}/receipt:
+    get:
+      summary: Read participating payment and timeline
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read participating payment and timeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/transfer-intents/{id}:
+    get:
+      summary: Read participating payment and timeline
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read participating payment and timeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/payouts/{id}:
+    get:
+      summary: Read participating payment and timeline
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read participating payment and timeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/top-ups/{id}:
+    get:
+      summary: Read participating payment and timeline
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read participating payment and timeline
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/transfer-intents/{id}/confirm:
+    post:
+      summary: Apply confirm to transfer-intents
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Apply confirm to transfer-intents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+  /api/v1/payout-intents/{id}/confirm:
+    post:
+      summary: Apply confirm to payout-intents
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Apply confirm to payout-intents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+  /api/v1/refund-intents/{id}/confirm:
+    post:
+      summary: Apply confirm to refund-intents
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Apply confirm to refund-intents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+  /api/v1/transfer-intents/{id}/cancel:
+    post:
+      summary: Apply cancel to transfer-intents
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Apply cancel to transfer-intents
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+  /api/v1/payouts/{id}/cancel:
+    post:
+      summary: Apply cancel to payouts
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Apply cancel to payouts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+  /api/v1/transfers/{id}/refund-intents:
+    post:
+      summary: Prepare full recipient-authorized refund
+      tags:
+      - Wallet
+      responses:
+        '201':
+          description: Prepare full recipient-authorized refund
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+  /api/v1/top-ups/{id}/qr:
+    get:
+      summary: Read fixed-amount top-up QR
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read fixed-amount top-up QR
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payload:
+                    type: string
+                required:
+                - payload
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/top-ups/{id}/qr.png:
+    get:
+      summary: Download top-up QR
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Download top-up QR
+          content:
+            image/png:
+              schema:
+                type: string
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/mock-beneficiaries:
+    get:
+      summary: List synthetic beneficiaries
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: List synthetic beneficiaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                  required:
+                  - id
+                  - name
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/demo/bank-account:
+    get:
+      summary: Read synthetic external funds
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Read synthetic external funds
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  owner_id:
+                    type: string
+                    format: uuid
+                  balance:
+                    type: string
+                    pattern: ^(0|[1-9][0-9]{0,18})$
+                  currency:
+                    type: string
+                    enum:
+                    - IDR
+                required:
+                - owner_id
+                - balance
+                - currency
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/demo/bank-payments:
+    post:
+      summary: Authorize Mock Bank to pay an order
+      tags:
+      - Wallet
+      responses:
+        '202':
+          description: Authorize Mock Bank to pay an order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Id'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 8
+          maxLength: 100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                qr:
+                  type: string
+              required:
+              - qr
+  /api/v1/transactions/{id}/disputes:
+    post:
+      summary: Open a participating payment dispute
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: Open a participating payment dispute
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                required:
+                - id
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+              required:
+              - reason
+    get:
+      summary: List own disputes on a payment
+      tags:
+      - Wallet
+      responses:
+        '200':
+          description: List own disputes on a payment
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/admin/wallets/{id}:
+    get:
+      summary: Inspect a wallet
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Inspect a wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Wallet'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/admin/transactions:
+    get:
+      summary: List all wallets’ transactions
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: List all wallets’ transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payment'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+  /api/v1/admin/transactions/{id}:
+    get:
+      summary: Inspect full transaction
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Inspect full transaction
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/admin/journals:
+    get:
+      summary: Page all journals
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Page all journals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Journal'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: before
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: payment
+        in: query
+        required: false
+        schema:
+          type: string
+  /api/v1/admin/journals/{id}:
+    get:
+      summary: Inspect both sides of one journal
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Inspect both sides of one journal
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Line'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/admin/disputes:
+    get:
+      summary: List payment disputes
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: List payment disputes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/admin/disputes/{id}/review:
+    post:
+      summary: Record an audited review
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Record an audited review
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                required:
+                - status
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                status:
+                  enum:
+                  - IN_REVIEW
+                  - RESOLVED
+              required:
+              - reason
+              - status
+  /api/v1/admin/findings/{id}/review:
+    post:
+      summary: Record an audited review
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Record an audited review
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                required:
+                - status
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                status:
+                  enum:
+                  - IN_REVIEW
+                  - RESOLVED
+              required:
+              - reason
+              - status
+  /api/v1/admin/statements/{day}:
+    get:
+      summary: Fetch independent bank CSV and manifest
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Fetch independent bank CSV and manifest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statement'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: day
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date
+  /api/v1/admin/statements:
+    post:
+      summary: Import statement evidence and compare
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Import statement evidence and compare
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                day:
+                  type: string
+                  format: date
+                csv:
+                  type: string
+                manifest:
+                  $ref: '#/components/schemas/Manifest'
+              required:
+              - day
+              - csv
+              - manifest
+  /api/v1/admin/reconciliation-runs:
+    post:
+      summary: Reconcile a Jakarta business day
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Reconcile a Jakarta business day
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                day:
+                  type: string
+                  format: date
+              required:
+              - day
+    get:
+      summary: List reconciliation runs
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: List reconciliation runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/admin/reconciliation-runs/{id}:
+    get:
+      summary: Read run and findings
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Read run and findings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+  /api/v1/admin/findings:
+    get:
+      summary: Read comparison discrepancies
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Read comparison discrepancies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Finding'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/admin/health:
+    get:
+      summary: Inspect durable work, alerts and audit trail
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Inspect durable work, alerts and audit trail
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/admin/provider-orders/{id}/refresh:
+    post:
+      summary: Request authenticated status inquiry
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Request authenticated status inquiry
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+              required:
+              - reason
+  /api/v1/admin/provider-orders/{id}/retry:
+    post:
+      summary: Requeue exhausted bank commands
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Requeue exhausted bank commands
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+              required:
+              - reason
+  /api/v1/admin/provider-orders/{id}/return:
+    post:
+      summary: Simulate an independent bank return
+      tags:
+      - Administration
+      responses:
+        '200':
+          description: Simulate an independent bank return
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: X-CSRF-TOKEN
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+              required:
+              - reason
+  /bank/v1/top-up-orders:
+    post:
+      summary: Register idempotent bank order
+      tags:
+      - Mock partner
+      responses:
+        '200':
+          description: Register idempotent bank order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankRegistered'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Order'
+      security:
+      - partner: []
+      servers:
+      - url: https://localhost:9443
+  /bank/v1/payouts:
+    post:
+      summary: Register idempotent bank order
+      tags:
+      - Mock partner
+      responses:
+        '200':
+          description: Register idempotent bank order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BankRegistered'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Order'
+      security:
+      - partner: []
+      servers:
+      - url: https://localhost:9443
+  /bank/v1/payments:
+    post:
+      summary: Accept simulated funding authorization
+      tags:
+      - Mock partner
+      responses:
+        '200':
+          description: Accept simulated funding authorization
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ref:
+                  type: string
+                  format: uuid
+                owner:
+                  type: string
+                  format: uuid
+                token:
+                  type: string
+              required:
+              - ref
+              - owner
+              - token
+      security:
+      - partner: []
+      servers:
+      - url: https://localhost:9443
+  /bank/v1/orders/{ref}:
+    get:
+      summary: Read verified immutable order facts
+      tags:
+      - Mock partner
+      responses:
+        '200':
+          description: Read verified immutable order facts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Fact'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - partner: []
+      servers:
+      - url: https://localhost:9443
+  /bank/v1/orders/{ref}/return:
+    post:
+      summary: Book a synthetic return
+      tags:
+      - Mock partner
+      responses:
+        '200':
+          description: Book a synthetic return
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: ref
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - partner: []
+      servers:
+      - url: https://localhost:9443
+  /bank/v1/accounts/{id}:
+    get:
+      summary: Read synthetic bank account
+      tags:
+      - Mock partner
+      responses:
+        '200':
+          description: Read synthetic bank account
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      security:
+      - partner: []
+      servers:
+      - url: https://localhost:9443
+  /bank/v1/statements/{day}:
+    get:
+      summary: Export bank statement
+      tags:
+      - Mock partner
+      responses:
+        '200':
+          description: Export bank statement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Statement'
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      parameters:
+      - name: day
+        in: path
+        required: true
+        schema:
+          type: string
+          format: date
+      security:
+      - partner: []
+      servers:
+      - url: https://localhost:9443
+  /partner/v1/notifications:
+    post:
+      summary: Receive PS256 compact JWS
+      tags:
+      - Mock partner
+      responses:
+        '200':
+          description: Receive PS256 compact JWS
+        default:
+          description: Rejected request or temporary dependency error. Browser security redirects and partner transport
+            errors can have empty bodies.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      description: Fresh JWS over issuer, audience, nonce, dispatchedAt and fact. HTTP 200 has an empty body after
+        durable admission.
+      requestBody:
+        required: true
+        content:
+          application/jose:
+            schema:
+              type: string
+      security:
+      - partner: []
+      servers:
+      - url: https://localhost:9444
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: HRFSESSION
+    partner:
+      type: mutualTLS
+  schemas:
+    Id:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+      required:
+      - id
+      - state
+    Profile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        handle:
+          type: string
+        display_name:
+          type: string
+        email:
+          type: string
+        is_admin:
+          type: boolean
+      required:
+      - id
+      - handle
+      - display_name
+      - email
+      - is_admin
+    Session:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/Profile'
+        verified:
+          type: boolean
+        csrf:
+          type: string
+      required:
+      - user
+      - verified
+      - csrf
+    Wallet:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+          pattern: ^71[0-9]{10}$
+        display_name:
+          type: string
+        available:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        held:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        total:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        remaining_daily:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        currency:
+          type: string
+          enum:
+          - IDR
+      required:
+      - id
+      - number
+      - display_name
+      - available
+      - held
+      - total
+      - remaining_daily
+      - currency
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        correlationId:
+          type: string
+      required:
+      - status
+      - detail
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          enum:
+          - P2P
+          - TOPUP
+          - PAYOUT
+          - REFUND
+          - RETURN
+        state:
+          type: string
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        currency:
+          type: string
+          enum:
+          - IDR
+        method:
+          type: string
+        owner_id:
+          type: string
+          format: uuid
+        recipient_id:
+          type:
+          - string
+          - 'null'
+        sender:
+          type: string
+        recipient:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              state:
+                type: string
+              at:
+                type: string
+                format: date-time
+            required:
+            - state
+            - at
+        linked:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+      required:
+      - id
+      - kind
+      - state
+      - amount
+      - currency
+      - method
+      - owner_id
+      - created_at
+    Journal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        effect:
+          type: string
+        payment_id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - effect
+      - payment_id
+      - at
+    Line:
+      type: object
+      properties:
+        journal_id:
+          type: string
+          format: uuid
+        payment_id:
+          type: string
+          format: uuid
+        effect:
+          type: string
+        purpose:
+          type: string
+        side:
+          enum:
+          - D
+          - C
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        currency:
+          type: string
+          enum:
+          - IDR
+        at:
+          type: string
+          format: date-time
+      required:
+      - journal_id
+      - payment_id
+      - effect
+      - purpose
+      - side
+      - amount
+      - currency
+      - at
+    Challenge:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        purpose:
+          enum:
+          - LOGIN
+          - ACTION
+      required:
+      - id
+      - purpose
+    Scenario:
+      enum:
+      - NORMAL
+      - DELAY
+      - DUPLICATE
+      - LATE_PENDING
+      - FAIL
+    Top:
+      type: object
+      properties:
+        currency:
+          type: string
+          enum:
+          - IDR
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        scenario:
+          $ref: '#/components/schemas/Scenario'
+      required:
+      - currency
+      - amount
+    Transfer:
+      type: object
+      properties:
+        currency:
+          type: string
+          enum:
+          - IDR
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        handle:
+          type: string
+      required:
+      - currency
+      - amount
+      - handle
+    Payout:
+      type: object
+      properties:
+        currency:
+          type: string
+          enum:
+          - IDR
+        amount:
+          type: string
+          pattern: ^[1-9][0-9]{0,18}$
+        beneficiary:
+          enum:
+          - OWN-MOCK-IDR
+        scenario:
+          $ref: '#/components/schemas/Scenario'
+      required:
+      - currency
+      - amount
+      - beneficiary
+    Resolution:
+      type: object
+      properties:
+        handle:
+          type: string
+        display_name:
+          type: string
+        suffix:
+          type: string
+      required:
+      - handle
+      - display_name
+      - suffix
+    Finding:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        run_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        reference:
+          type: string
+        expected:
+          type: string
+        actual:
+          type: string
+        status:
+          type: string
+      required:
+      - id
+      - run_id
+      - kind
+      - reference
+      - expected
+      - actual
+      - status
+    Manifest:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        hash:
+          type: string
+        revision:
+          type: string
+        opening:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        closing:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        credits:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        debits:
+          type: string
+          pattern: ^(0|[1-9][0-9]{0,18})$
+        count:
+          type: integer
+        orders:
+          type: object
+          additionalProperties:
+            type: string
+      required:
+      - day
+      - hash
+      - revision
+      - opening
+      - closing
+      - credits
+      - debits
+      - count
+    Statement:
+      type: object
+      properties:
+        csv:
+          type: string
+        manifest:
+          $ref: '#/components/schemas/Manifest'
+      required:
+      - csv
+      - manifest
+    Run:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        day:
+          type: string
+          format: date
+        revision:
+          type: string
+        source:
+          type: string
+        at:
+          type: string
+          format: date-time
+        manifest:
+          $ref: '#/components/schemas/Manifest'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+      required:
+      - id
+      - day
+      - revision
+      - source
+      - at
+      - manifest
+      - findings
+    BankAmount:
+      type: object
+      properties:
+        currency:
+          type: string
+          enum:
+          - IDR
+        value:
+          type: string
+          pattern: ^[1-9][0-9]*\.00$
+      required:
+      - currency
+      - value
+    Order:
+      type: object
+      properties:
+        partnerReferenceNo:
+          type: string
+          format: uuid
+        owner:
+          type: string
+          format: uuid
+        type:
+          enum:
+          - PAYOUT
+          - TOPUP
+        amount:
+          $ref: '#/components/schemas/BankAmount'
+        beneficiary:
+          type: string
+        scenario:
+          $ref: '#/components/schemas/Scenario'
+      required:
+      - partnerReferenceNo
+      - owner
+      - type
+      - amount
+      - beneficiary
+      - scenario
+    Fact:
+      type: object
+      properties:
+        ref:
+          type: string
+          format: uuid
+        owner:
+          type: string
+          format: uuid
+        type:
+          type: string
+        value:
+          type: string
+        currency:
+          type: string
+          enum:
+          - IDR
+        status:
+          type: string
+        version:
+          type: integer
+        eventId:
+          type: string
+          format: uuid
+        movement:
+          type:
+          - string
+          - 'null'
+        originalMovement:
+          type:
+          - string
+          - 'null'
+        bookedAt:
+          type: string
+          format: date-time
+      required:
+      - ref
+      - owner
+      - type
+      - value
+      - currency
+      - status
+      - version
+      - eventId
+      - movement
+      - originalMovement
+      - bookedAt
+    BankRegistered:
+      type: object
+      properties:
+        partnerReferenceNo:
+          type: string
+          format: uuid
+        bankReferenceNo:
+          type: string
+          format: uuid
+        token:
+          type: string
+      required:
+      - partnerReferenceNo
+      - bankReferenceNo
+      - token

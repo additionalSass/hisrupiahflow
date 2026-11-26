@@ -1,0 +1,23 @@
+server:
+  port: ${BANK_PORT:9443}
+  ssl:
+    enabled: true
+    key-store: file:${BANK_PKI:.runtime/bank}/bank.p12
+    key-store-type: PKCS12
+    key-store-password: ${PKI_PASSWORD}
+    trust-store: file:${BANK_PKI:.runtime/bank}/trust.p12
+    trust-store-type: PKCS12
+    trust-store-password: ${PKI_PASSWORD}
+    client-auth: need
+spring:
+  application.name: hisrupiahflow-mock-bank
+  datasource:
+    url: ${BANK_DB_URL:jdbc:postgresql://localhost:5432/hrf_bank}
+    username: bank_owner
+    password: ${BANK_DB_PASSWORD}
+    hikari.maximum-pool-size: 4
+  task.scheduling.pool.size: 2
+hrf:
+  pki: ${BANK_PKI:.runtime/bank}
+  password: ${PKI_PASSWORD}
+  callback: ${WALLET_CALLBACK:https://localhost:9444/partner/v1/notifications}

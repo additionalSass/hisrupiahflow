@@ -1,0 +1,74 @@
+name: hisrupiahflow
+services:
+  postgres:
+    image: postgres:18.3@sha256:7e32e9833a6fb1c92c32552794cb6ed569d51b445a54907d35fc112ef39684db
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run tools/bootstrap.py}
+      WALLET_OWNER_PASSWORD: ${WALLET_OWNER_PASSWORD}
+      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD}
+      BANK_DB_PASSWORD: ${BANK_DB_PASSWORD}
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./infra/db/01-init.sh:/docker-entrypoint-initdb.d/01-init.sh:ro
+      - ./infra/db/init.sql:/opt/hrf/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres && psql -U postgres -d postgres -Atc \"SELECT 1 FROM pg_database WHERE datname='hrf_identity'\" | grep -q 1"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007
+    command: ["start-dev","--http-port=8180","--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres/hrf_identity
+      KC_DB_USERNAME: keycloak_owner
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_HOSTNAME: ${PUBLIC_ORIGIN}/id
+      KC_HTTP_RELATIVE_PATH: /id
+      KC_PROXY_HEADERS: xforwarded
+    volumes: ["./.runtime/keycloak/realm.json:/opt/keycloak/data/import/hisrupiah-realm.json:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  mailpit:
+    image: axllent/mailpit:v1.26.0@sha256:dffd15d30117bb67e9f4464f6595fc9a40a6b324f99b43236c4d1675b708752e
+    ports: ["127.0.0.1:8025:8025"]
+  wallet:
+    build: {context: ., args: {MODULE: backend/wallet-app}}
+    environment:
+      WALLET_DB_URL: jdbc:postgresql://postgres/hrf_wallet
+      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD}
+      WALLET_OWNER_PASSWORD: ${WALLET_OWNER_PASSWORD}
+      OIDC_SECRET: ${OIDC_SECRET}
+      OTP_PEPPER: ${OTP_PEPPER}
+      PKI_PASSWORD: ${PKI_PASSWORD}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN}
+      OIDC_INTERNAL: http://keycloak:8180/id
+      WALLET_PKI: /pki
+      BANK_URL: https://bank:9443
+      SMTP_HOST: mailpit
+      DEMO_CONTROLS: ${DEMO_CONTROLS:-true}
+    volumes: ["./.runtime/wallet:/pki:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      keycloak: {condition: service_started}
+      mailpit: {condition: service_started}
+  bank:
+    build: {context: ., args: {MODULE: simulators/mock-bank}}
+    environment:
+      BANK_DB_URL: jdbc:postgresql://postgres/hrf_bank
+      BANK_DB_PASSWORD: ${BANK_DB_PASSWORD}
+      BANK_PKI: /pki
+      WALLET_CALLBACK: https://wallet:9444/partner/v1/notifications
+      PKI_PASSWORD: ${PKI_PASSWORD}
+    volumes: ["./.runtime/bank:/pki:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  edge:
+    build: {context: ., dockerfile: web/Dockerfile}
+    ports: ["${EDGE_BIND:-127.0.0.1}:${EDGE_PORT:-8443}:8443"]
+    volumes: ["./.runtime/edge:/etc/hrf:ro"]
+    depends_on: [wallet,bank,keycloak]
+volumes:
+  pgdata: {}
